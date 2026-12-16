@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.comic.h.common.exception.BadRequestException;
-import com.comic.h.common.exception.ForbiddenException;
 import com.comic.h.common.security.JwtTokenProvider;
 import com.comic.h.identity.dto.response.AuthResponse;
 import com.comic.h.identity.entity.RefreshToken;
@@ -101,8 +100,14 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         }
 
         if (Boolean.TRUE.equals(user.getIsBanned())) {
-            throw new ForbiddenException("Account is banned"
-                    + (user.getBanReason() != null ? ": " + user.getBanReason() : ""));
+            String message = "Account is banned"
+                    + (user.getBanReason() != null ? ": " + user.getBanReason() : "");
+            log.warn("Blocked OAuth2 login for banned user: {}", user.getUsername());
+            return UriComponentsBuilder.fromUriString(targetUrl)
+                    .queryParam("error", message)
+                    .encode()
+                    .build()
+                    .toUriString();
         }
 
         String accessToken = jwtTokenProvider.generateTokenFromUsername(user.getUsername());

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,7 +23,6 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import com.comic.h.common.exception.BadRequestException;
-import com.comic.h.common.exception.ForbiddenException;
 import com.comic.h.common.security.JwtTokenProvider;
 import com.comic.h.identity.dto.response.AuthResponse;
 import com.comic.h.identity.entity.RefreshToken;
@@ -117,7 +117,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
     }
 
     @Test
-    void determineTargetUrl_rejectsBannedOidcFallbackUser() {
+    void onAuthenticationSuccess_redirectsWithErrorAndClearsCookiesForBannedOidcFallbackUser() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie(
                 HttpCookieOAuth2AuthorizationRequestRepository.REDIRECT_URI_PARAM_COOKIE_NAME,
@@ -139,10 +139,11 @@ class OAuth2AuthenticationSuccessHandlerTest {
         when(authentication.getPrincipal()).thenReturn(oauth2User);
         when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(bannedUser));
 
-        assertThatThrownBy(() -> handler.determineTargetUrl(request, response, authentication))
-                .isInstanceOf(ForbiddenException.class)
-                .hasMessage("Account is banned: Abuse");
+        handler.onAuthenticationSuccess(request, response, authentication);
 
+        assertThat(response.getRedirectedUrl())
+                .isEqualTo("http://localhost:3000/oauth2/redirect?error=Account%20is%20banned:%20Abuse");
+        verify(authorizationRequestRepository).removeAuthorizationRequestCookies(request, response);
         verifyNoInteractions(jwtTokenProvider, refreshTokenService, exchangeCodeService);
     }
 }

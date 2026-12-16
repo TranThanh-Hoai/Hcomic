@@ -33,15 +33,30 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final OAuth2RedirectUriValidator redirectUriValidator;
 
     @Autowired
-    public HttpCookieOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate) {
+    public HttpCookieOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate,
+                                                          OAuth2RedirectUriValidator redirectUriValidator) {
+        this(redisTemplate, JsonMapper.builder().build(), redirectUriValidator);
+    }
+
+    HttpCookieOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate) {
         this(redisTemplate, JsonMapper.builder().build());
     }
 
     HttpCookieOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
+        this(redisTemplate, objectMapper, new OAuth2RedirectUriValidator(
+                "http://localhost:3000/oauth2/redirect",
+                "http://localhost:3000/oauth2/redirect"));
+    }
+
+    HttpCookieOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate,
+                                                   ObjectMapper objectMapper,
+                                                   OAuth2RedirectUriValidator redirectUriValidator) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
+        this.redirectUriValidator = redirectUriValidator;
     }
 
     @Override
@@ -72,8 +87,9 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
 
         String redirectUriAfterLogin = request.getParameter(REDIRECT_URI_PARAM_COOKIE_NAME);
         if (StringUtils.hasText(redirectUriAfterLogin)) {
+            String validatedRedirectUri = redirectUriValidator.validateOrThrow(redirectUriAfterLogin);
             CookieUtils.addCookie(request, response, REDIRECT_URI_PARAM_COOKIE_NAME,
-                    redirectUriAfterLogin, COOKIE_EXPIRE_SECONDS);
+                    validatedRedirectUri, COOKIE_EXPIRE_SECONDS);
         }
     }
 

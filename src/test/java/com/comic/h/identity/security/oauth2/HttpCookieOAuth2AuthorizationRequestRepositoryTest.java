@@ -76,7 +76,10 @@ class HttpCookieOAuth2AuthorizationRequestRepositoryTest {
             return inMemoryRedis.remove(key) != null;
         });
 
-        repository = new HttpCookieOAuth2AuthorizationRequestRepository(redisTemplate);
+        OAuth2RedirectUriValidator validator = new OAuth2RedirectUriValidator(
+                "http://localhost:3000/oauth2/redirect",
+                "http://localhost:3000/oauth2/redirect,https://app.example.com/oauth2/redirect");
+        repository = new HttpCookieOAuth2AuthorizationRequestRepository(redisTemplate, validator);
     }
 
     @Test

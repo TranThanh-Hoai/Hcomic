@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import com.comic.h.common.exception.BadRequestException;
+import com.comic.h.common.exception.ForbiddenException;
 import com.comic.h.common.security.JwtTokenProvider;
 import com.comic.h.identity.dto.response.AuthResponse;
 import com.comic.h.identity.entity.RefreshToken;
@@ -113,5 +114,35 @@ class OAuth2AuthenticationSuccessHandlerTest {
         assertThat(targetUrl).doesNotContain("refreshToken=");
         assertThat(targetUrl).doesNotContain("secret-jwt");
         assertThat(targetUrl).doesNotContain("secret-refresh");
+    }
+
+    @Test
+    void determineTargetUrl_rejectsBannedOidcFallbackUser() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie(
+                HttpCookieOAuth2AuthorizationRequestRepository.REDIRECT_URI_PARAM_COOKIE_NAME,
+                "http://localhost:3000/oauth2/redirect"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        User bannedUser = new User();
+        bannedUser.setUsername("banned_alice");
+        bannedUser.setEmail("alice@example.com");
+        bannedUser.setRole(Role.USER);
+        bannedUser.setIsBanned(true);
+        bannedUser.setBanReason("Abuse");
+
+        OAuth2User oauth2User = new DefaultOAuth2User(
+                java.util.List.of(),
+                Map.of("email", "alice@example.com", "name", "Alice"),
+                "email");
+        Authentication authentication = mock(Authentication.class);
+        when(authentication.getPrincipal()).thenReturn(oauth2User);
+        when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(bannedUser));
+
+        assertThatThrownBy(() -> handler.determineTargetUrl(request, response, authentication))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessage("Account is banned: Abuse");
+
+        verifyNoInteractions(jwtTokenProvider, refreshTokenService, exchangeCodeService);
     }
 }

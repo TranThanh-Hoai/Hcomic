@@ -57,7 +57,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 throw new OAuth2AuthenticationProcessingException("Tài khoản của bạn đã bị khóa: " + user.getBanReason());
             }
 
-            user = updateExistingUser(user, oAuth2UserInfo, registrationId);
+            user = updateExistingUser(user, oAuth2UserInfo, registrationId, oAuth2User);
         } else {
             user = registerNewUser(oAuth2UserInfo, registrationId);
         }
@@ -89,9 +89,14 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         return userRepository.save(user);
     }
 
-    private User updateExistingUser(User existingUser, OAuth2UserInfo oAuth2UserInfo, String registrationId) {
-        // Link provider if not yet set
+    private User updateExistingUser(User existingUser, OAuth2UserInfo oAuth2UserInfo, String registrationId, OAuth2User oAuth2User) {
+        // Link provider only if OAuth2 provider verified the email
         if (existingUser.getProvider() == null || existingUser.getProvider() == AuthProvider.LOCAL) {
+            Object emailVerified = oAuth2User.getAttributes().get("email_verified");
+            if (!Boolean.TRUE.equals(emailVerified)) {
+                throw new OAuth2AuthenticationProcessingException(
+                        "Cannot link unverified OAuth2 email to existing account");
+            }
             existingUser.setProvider(AuthProvider.valueOf(registrationId.toUpperCase()));
             existingUser.setProviderId(oAuth2UserInfo.getId());
         }

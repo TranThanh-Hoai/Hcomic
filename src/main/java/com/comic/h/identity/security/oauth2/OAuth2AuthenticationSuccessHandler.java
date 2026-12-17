@@ -12,6 +12,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.comic.h.common.exception.BadRequestException;
 import com.comic.h.common.security.JwtTokenProvider;
+import com.comic.h.identity.dto.response.AuthResponse;
 import com.comic.h.identity.entity.RefreshToken;
 import com.comic.h.identity.entity.User;
 import com.comic.h.identity.enums.AuthProvider;
@@ -35,9 +36,8 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private final RefreshTokenService refreshTokenService;
     private final UserRepository userRepository;
     private final HttpCookieOAuth2AuthorizationRequestRepository authorizationRequestRepository;
-
-    @Value("${app.oauth2.authorized-redirect-uri:http://localhost:3000/oauth2/redirect}")
-    private String defaultRedirectUri;
+    private final OAuth2RedirectUriValidator redirectUriValidator;
+    private final OAuth2ExchangeCodeService exchangeCodeService;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
@@ -59,7 +59,9 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         Optional<String> redirectUri = CookieUtils.getCookie(request, HttpCookieOAuth2AuthorizationRequestRepository.REDIRECT_URI_PARAM_COOKIE_NAME)
                 .map(Cookie::getValue);
 
-        String targetUrl = redirectUri.orElse(defaultRedirectUri);
+        String targetUrl = redirectUri
+                .map(redirectUriValidator::validateOrThrow)
+                .orElseGet(redirectUriValidator::getDefaultRedirectUri);
 
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
         User user;
@@ -97,12 +99,33 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             });
         }
 
+        if (Boolean.TRUE.equals(user.getIsBanned())) {
+            String message = "Account is banned"
+                    + (user.getBanReason() != null ? ": " + user.getBanReason() : "");
+            log.warn("Blocked OAuth2 login for banned user: {}", user.getUsername());
+            return UriComponentsBuilder.fromUriString(targetUrl)
+                    .queryParam("error", message)
+                    .encode()
+                    .build()
+                    .toUriString();
+        }
+
         String accessToken = jwtTokenProvider.generateTokenFromUsername(user.getUsername());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
 
+        AuthResponse authResponse = AuthResponse.builder()
+                .message("Welcome! " + user.getUsername())
+                .accessToken(accessToken)
+                .refreshToken(refreshToken.getToken())
+                .tokenType("Bearer")
+                .username(user.getUsername())
+                .userRole(user.getRole())
+                .build();
+
+        String exchangeCode = exchangeCodeService.createCode(authResponse);
+
         return UriComponentsBuilder.fromUriString(targetUrl)
-                .queryParam("token", accessToken)
-                .queryParam("refreshToken", refreshToken.getToken())
+                .queryParam("code", exchangeCode)
                 .build().toUriString();
     }
 

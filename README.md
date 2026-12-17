@@ -56,8 +56,9 @@ Create a `.env` file in the project root directory (or copy from `.env.example`)
 ```env
 DB_URL=jdbc:postgresql://localhost:5432/hcomic_db
 DB_USERNAME=postgres
-DB_PASSWORD=postgres
-JWT_SECRET=K9mP2xQ7nLs4Vz8RwH3tY6cFd1BaU5Je
+DB_PASSWORD=replace-with-strong-db-password
+REDIS_PASSWORD=replace-with-strong-redis-password
+JWT_SECRET=replace-with-at-least-32-char-random-secret
 ```
 
 ---

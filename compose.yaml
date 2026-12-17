@@ -19,12 +19,12 @@ services:
 
     environment:
       DB_URL: jdbc:postgresql://db:5432/hcomic_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      JWT_SECRET: ${JWT_SECRET:-K9mP2xQ7nLs4Vz8RwH3tY6cFd1BaU5Je}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-comic_redis_secret_2026}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
 
       JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=60"
     volumes:
@@ -36,8 +36,8 @@ services:
     mem_limit: 512m
     environment:
       POSTGRES_DB: hcomic_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
     mem_limit: 256m
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-comic_redis_secret_2026}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     command: >
       sh -c "redis-server --requirepass \"$${REDIS_PASSWORD}\" --appendonly no --maxmemory 200mb --maxmemory-policy allkeys-lru"
     ports:

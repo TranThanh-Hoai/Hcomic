@@ -16,6 +16,7 @@ import com.comic.h.identity.enums.Role;
 import com.comic.h.identity.mapper.UserMapper;
 import com.comic.h.identity.repository.UserRepository;
 import com.comic.h.identity.service.AdminUserService;
+import com.comic.h.identity.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -25,6 +26,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional(readOnly = true)
     public Page<AdminUserResponse> searchUsers(String query, Role role, Boolean isBanned, Pageable pageable) {
@@ -42,6 +44,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setBannedAt(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);
+        refreshTokenService.deleteByUser(savedUser);
         return userMapper.toAdminUserResponse(savedUser);
     }
 
@@ -54,6 +57,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         user.setBannedAt(null);
 
         User savedUser = userRepository.save(user);
+        refreshTokenService.deleteByUser(savedUser);
         return userMapper.toAdminUserResponse(savedUser);
     }
 
@@ -63,6 +67,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 
         user.setRole(request.getRole());
         User savedUser = userRepository.save(user);
+        refreshTokenService.deleteByUser(savedUser);
         return userMapper.toAdminUserResponse(savedUser);
     }
 }

@@ -104,6 +104,7 @@ class CustomOAuth2UserServiceTest {
                 "sub", "google-sub-456",
                 "name", "Updated Name",
                 "email", "existing@gmail.com",
+                "email_verified", true,
                 "picture", "https://avatar.com/updated.jpg"
         );
         OAuth2User googleOAuth2User = new DefaultOAuth2User(null, attributes, "sub");
@@ -162,6 +163,39 @@ class CustomOAuth2UserServiceTest {
         );
 
         assertTrue(exception.getMessage().contains("Tài khoản của bạn đã bị khóa"));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Should reject auto-linking LOCAL account when OAuth2 email_verified is not true")
+    void testProcessOAuth2UserRejectsUnverifiedEmailLink() {
+        OAuth2UserRequest request = createOAuth2UserRequest();
+        Map<String, Object> attributes = Map.of(
+                "sub", "google-sub-999",
+                "name", "Attacker",
+                "email", "localuser@gmail.com",
+                "email_verified", false,
+                "picture", "https://avatar.com/attacker.jpg"
+        );
+        OAuth2User googleOAuth2User = new DefaultOAuth2User(null, attributes, "sub");
+
+        User existingLocalUser = User.builder()
+                .userId(3L)
+                .username("localuser")
+                .email("localuser@gmail.com")
+                .provider(AuthProvider.LOCAL)
+                .role(Role.USER)
+                .isBanned(false)
+                .build();
+
+        when(userRepository.findByEmail("localuser@gmail.com")).thenReturn(Optional.of(existingLocalUser));
+
+        OAuth2AuthenticationProcessingException exception = assertThrows(
+                OAuth2AuthenticationProcessingException.class,
+                () -> customOAuth2UserService.processOAuth2User(request, googleOAuth2User)
+        );
+
+        assertTrue(exception.getMessage().contains("unverified OAuth2 email"));
         verify(userRepository, never()).save(any(User.class));
     }
 }

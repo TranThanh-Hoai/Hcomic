@@ -16,6 +16,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.comic.h.common.exception.BadRequestException;
+import com.comic.h.common.exception.ForbiddenException;
 import com.comic.h.common.exception.ResourceNotFoundException;
 import com.comic.h.common.security.JwtTokenProvider;
 import com.comic.h.identity.dto.request.LoginRequest;
@@ -247,6 +248,37 @@ class AuthServiceImplTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Refresh token is not found in database!");
 
+        verify(jwtTokenProvider, never()).generateTokenFromUsername(any());
+        verify(refreshTokenService, never()).createRefreshToken(any());
+    }
+
+    @Test
+    @DisplayName("Refresh Token - Throws ForbiddenException and revokes tokens when user is banned")
+    void refreshToken_BannedUser_ThrowsForbiddenAndDeletesTokens() {
+        String oldTokenString = "valid-old-refresh-token";
+        RefreshTokenRequest request = new RefreshTokenRequest(oldTokenString);
+
+        User bannedUser = User.builder()
+                .userId(2L)
+                .username("bannedfan")
+                .role(Role.USER)
+                .isBanned(true)
+                .banReason("Spamming")
+                .build();
+
+        RefreshToken oldRefreshToken = RefreshToken.builder()
+                .token(oldTokenString)
+                .user(bannedUser)
+                .build();
+
+        when(refreshTokenService.findByToken(oldTokenString)).thenReturn(Optional.of(oldRefreshToken));
+        when(refreshTokenService.verifyExpiration(oldRefreshToken)).thenReturn(oldRefreshToken);
+
+        assertThatThrownBy(() -> authService.refreshToken(request))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessage("Account is banned: Spamming");
+
+        verify(refreshTokenService).deleteByUser(bannedUser);
         verify(jwtTokenProvider, never()).generateTokenFromUsername(any());
         verify(refreshTokenService, never()).createRefreshToken(any());
     }

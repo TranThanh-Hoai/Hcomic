@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.comic.h.common.exception.BadRequestException;
+import com.comic.h.common.exception.ForbiddenException;
 import com.comic.h.common.exception.ResourceNotFoundException;
 import com.comic.h.common.security.JwtTokenProvider;
 import com.comic.h.identity.dto.request.LoginRequest;
@@ -83,7 +84,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         @Override
-        @Transactional
+        @Transactional(noRollbackFor = { ForbiddenException.class, BadRequestException.class })
         public AuthResponse refreshToken(RefreshTokenRequest request) {
                 String requestRefreshToken = request.getRefreshToken();
 
@@ -91,6 +92,12 @@ public class AuthServiceImpl implements AuthService {
                                 .map(refreshTokenService::verifyExpiration)
                                 .map(RefreshToken::getUser)
                                 .map(user -> {
+                                        if (Boolean.TRUE.equals(user.getIsBanned())) {
+                                                refreshTokenService.deleteByUser(user);
+                                                throw new ForbiddenException("Account is banned"
+                                                                + (user.getBanReason() != null ? ": " + user.getBanReason() : ""));
+                                        }
+
                                         String newAccessToken = jwtTokenProvider.generateTokenFromUsername(user.getUsername());
                                         // Refresh Token Rotation: generate a new refresh token and delete the old one
                                         RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(user);

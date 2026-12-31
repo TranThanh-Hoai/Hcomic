@@ -60,4 +60,18 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getMessage()).contains("invalidProperty");
         assertThat(response.getBody().getPath()).isEqualTo("/api/comics");
     }
+
+    @Test
+    @DisplayName("Should return generic 500 message without leaking internal exception details")
+    void handleGlobalExceptionShouldNotLeakInternalMessage() {
+        RuntimeException ex = new RuntimeException("SQL syntax error near secret_table");
+
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleGlobalException(ex, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(500);
+        assertThat(response.getBody().getMessage()).isEqualTo("An unexpected internal error occurred");
+        assertThat(response.getBody().getMessage()).doesNotContain("secret_table");
+    }
 }

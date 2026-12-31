@@ -3,7 +3,6 @@ package com.comic.h.identity.controller;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,10 +53,5 @@ public class AuthController {
     @PostMapping("/oauth2/exchange")
     public ResponseEntity<AuthResponse> exchangeOAuth2Code(@Valid @RequestBody OAuth2ExchangeRequest request) {
         return ResponseEntity.ok(oauth2ExchangeCodeService.exchangeCode(request.getCode()));
-    }
-
-    @GetMapping("/hello")
-    public String hello() {
-        return "hello";
     }
 }
